@@ -9,3 +9,4 @@ docker-compose.yaml
 config/orthanc/orthanc.json
 .env
 
+__pycache__/

@@ -122,6 +122,46 @@ If the result isn't expected, review the cloud init log at `/var/log/cloud-init-
 
 Si el paquete de certbot ya trae su propio timer de systemd (`systemctl list-timers | grep certbot`), alcanza con enlazar el hook en vez de instalar el cron: `sudo ln -s $PWD/scripts/install-cert.sh /etc/letsencrypt/renewal-hooks/deploy/`.
 
+## Asociar los estudios al informe
+
+`config/orthanc/scripts/asociar_estudios.py` avisa a la API de Predigma 360 (`POST /api/orthanc/associate-study`) cuando un estudio está completo, una vez por modalidad.
+
+| Etiqueta del estudio | Significado |
+| :--- | :--- |
+| `asociacion-pendiente` | Falta avisar, o la API todavía no encontró el informe. Se reintenta solo |
+| `asociacion-fallida` | No se pudo asociar y no se reintenta. El motivo está en el log |
+
+- Si la API no responde, los estudios esperan el tiempo que haga falta, también si se reinicia Orthanc.
+- Si la API responde que no hay paciente o informe, se reintenta durante 3 días desde que llegó el estudio.
+- Los estudios que ya estaban en Orthanc no se avisan, salvo que reciban una serie nueva.
+
+### Activarlo en un servidor que ya está instalado
+
+Con las variables vacías el script no hace nada. `docker-compose.yaml` y `orthanc.json` no están en git: se editan en el servidor. No volver a ejecutar `make aws`, porque los genera de nuevo y pisa los cambios hechos a mano.
+
+1. En `.env`, que no se versiona (**este repositorio es público**: no escribir la clave en ningún otro archivo):
+      ```sh
+      PREDIGMA_API_URL=https://...      # sin /api
+      PREDIGMA_API_KEY=...
+      ```
+2. En `docker-compose.yaml`, en `environment` de `orthanc-service`:
+      ```yaml
+      PREDIGMA_API_URL: ${PREDIGMA_API_URL:-}
+      PREDIGMA_API_KEY: ${PREDIGMA_API_KEY:-}
+      ```
+3. En `config/orthanc/orthanc.json`, agregar `"/usr/share/orthanc/plugins-available/libOrthancPython.so"` a `Plugins`, y al mismo nivel que `Plugins`:
+      ```json
+      "PythonScript": "/etc/orthanc/scripts/asociar_estudios.py"
+      ```
+4. `docker compose up -d orthanc-service`. Orthanc se reinicia. En el log tiene que aparecer `Asociación activa`:
+      ```sh
+      docker compose logs orthanc-service | grep Asociación
+      ```
+
+Para desactivarlo, vaciar las dos variables y repetir el paso 4.
+
+Tests, sin instalar nada: `python3 -m unittest discover tests`
+
 ## Troubleshooting
 
 When running `docker compose up` with `-d` switch, the standard process is detached from standard output. To follow the log, use logs command:
