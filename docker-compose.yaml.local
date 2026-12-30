@@ -37,6 +37,8 @@ services:
       AUTH_SVC_URL: "http://orthanc-auth-service:8000/"
       AUTH_SVC_UN: $AUTH_SVC_UN
       AUTH_SVC_PSW: $AUTH_SVC_PSW
+      PREDIGMA_API_URL: ${PREDIGMA_API_URL:-}
+      PREDIGMA_API_KEY: ${PREDIGMA_API_KEY:-}
     healthcheck:
       disable: true 
 
